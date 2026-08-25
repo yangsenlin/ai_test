@@ -1,0 +1,22 @@
+name: local-component-contract
+goal: >
+  在本地组件契约页执行无业务副作用的兼容性冒烟测试。先关闭“最上层弹窗”；
+  使用 set_text 将姓名设置为“测试用户”，使用 set_checked 启用复选框；
+  使用 select_option 分别将 #ant-select、#element-select、#vant-select 设置为
+  “Ant Async”、“Element Option”、“Vant Option”；使用 choose_path 在
+  #tree-picker 中选择“总部 / 研发中心”；使用 set_datetime 将 #native-date 设置为
+  2026-08-24；使用 scroll_until 在 #virtual-list 中找到“Item 45”；使用
+  upload_files 把 artifact:sample 上传到 #upload-input；使用 set_contenteditable
+  写入 #plain-editor。最后必须分别断言姓名 value、复选框 checked、上传完成、
+  编辑器内容以及客户甲的“状态”单元格等于“启用”，再判定通过。
+start_url: http://127.0.0.1:8765/ui-contract.html
+allowed_hosts:
+  - 127.0.0.1
+artifacts:
+  sample: fixtures/upload-sample.txt
+allow_visual_assertions: false
+max_steps: 35
+tags:
+  - local
+  - components
+  - contract

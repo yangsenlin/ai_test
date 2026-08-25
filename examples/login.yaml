@@ -1,0 +1,12 @@
+name: public-demo-login
+goal: >
+  在登录页使用可用变量 username 和 password 完成登录，
+  并明确断言登录成功页面包含 “You logged into a secure area!”。
+start_url: https://the-internet.herokuapp.com/login
+variables:
+  username: tomsmith
+  password: SuperSecretPassword!
+max_steps: 12
+tags:
+  - smoke
+  - web

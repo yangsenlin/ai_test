@@ -1,0 +1,34 @@
+# 脱敏模板：复制此文件并按你的测试系统修改 URL、文案和稳定选择器。
+# 该目标会触发一次真实外呼；只能在隔离测试环境和受控号码上运行。
+name: call-center-outbound-template
+goal: >
+  在呼叫中心测试环境完成一次受控软电话外呼：
+
+  1. 使用 enterprise_code、username、password 和 login_phone 完成登录，并用确定性断言
+     证明已经离开登录页。不要操作验证码、扫码登录或其他认证方式。
+  2. 如果登录后出现初始化配置弹窗，选择“软电话”。等待号码列表加载后，对绑定电话控件
+     使用一次 select_option，选择第一个非空且未禁用的号码；不要用 type、通用 click
+     或键盘动作替代下拉语义动作。把初始坐席状态设置为“空闲”，提交后断言弹窗消失。
+  3. 关闭不会改变业务数据的提示弹窗，并确定性断言坐席当前为“空闲”。
+  4. 在外呼号码输入框填写 {{callee_phone}}。只调用一次 start_outbound_call，target
+     指向该号码输入框；禁止使用通用 click 猜测电话图标，也禁止失败后重复发起外呼。
+  5. 发起后使用一次 text_any_visible 断言，接受“呼叫中|外呼响铃|外呼通话”，超时为
+     15 秒。任意一个状态出现即通过；通过后不再次呼叫，也不执行自动挂断。
+
+  登录失败、初始化失败、没有可用软电话、坐席无法切换为空闲或页面出现明确错误时，
+  立即失败，不得通过重复副作用动作自愈。
+start_url: https://call-center.example.test/signin
+allowed_hosts:
+  - call-center.example.test
+variables:
+  enterprise_code: ${CALL_CENTER_ENTERPRISE_CODE}
+  username: ${CALL_CENTER_USERNAME}
+  password: ${CALL_CENTER_PASSWORD}
+  login_phone: ${CALL_CENTER_LOGIN_PHONE}
+  callee_phone: ${CALL_CENTER_CALLEE_PHONE}
+max_steps: 40
+allow_visual_assertions: false
+tags:
+  - template
+  - e2e
+  - outbound-call

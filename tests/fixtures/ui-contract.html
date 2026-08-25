@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Test Agent UI Contract</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    section { margin: 18px 0; padding: 12px; border: 1px solid #ddd; }
+    .modal { position: fixed; inset: 40px; z-index: 1000; background: white; padding: 20px; }
+    .backdrop { position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,.2); }
+    .popup { position: absolute; z-index: 1200; background: white; border: 1px solid #333; }
+    .ant-select-dropdown-hidden, .hidden { display: none !important; }
+    [role="option"], .el-select-dropdown__item, .van-picker-column__item,
+    .weiteng-option, .ui-select-choices-row { padding: 5px; cursor: pointer; }
+    .virtual-list { position: relative; width: 260px; height: 120px; overflow: auto; border: 1px solid; }
+    .virtual-spacer { position: relative; height: 1200px; }
+    .virtual-item { position: absolute; left: 0; right: 0; height: 24px; }
+    .ant-tree-treenode { margin: 4px; }
+    .CodeMirror, [contenteditable="true"] { min-height: 32px; border: 1px solid #bbb; }
+    #drag-list li { padding: 5px; border: 1px solid #aaa; width: 180px; }
+    table { border-collapse: collapse; }
+    th, td { border: 1px solid #999; padding: 5px; }
+    .tooltip { display: none; }
+    #hover-target:hover + .tooltip { display: block; }
+    #modal-ant-select {
+      display: block; position: relative; width: 160px; height: 28px; margin-bottom: 8px;
+    }
+    #modal-ant-select .ant-select-selector {
+      display: block; position: relative; width: 160px; height: 28px;
+    }
+    #modal-ant-select nz-select-arrow {
+      position: absolute; inset: 0; z-index: 2; width: 160px; height: 28px;
+    }
+    #modal-ant-select nz-select-arrow svg {
+      display: block; width: 100%; height: 100%;
+    }
+    #modal-ant-select .ant-select-selection-item {
+      position: absolute; inset: 0; z-index: 1; height: 28px;
+      overflow: hidden; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <button id="background-duplicate">重复操作</button>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="modal" role="dialog" id="modal">
+    <h2>最上层弹窗</h2>
+    <nz-select id="modal-ant-select" class="ant-select">
+      <nz-select-top-control class="ant-select-selector"
+        aria-controls="modal-ant-popup">
+        Modal Select
+      </nz-select-top-control>
+      <nz-select-arrow class="ant-select-arrow">
+        <svg data-icon="down"><rect width="100%" height="100%"></rect></svg>
+      </nz-select-arrow>
+      <span class="ant-select-selection-item"></span>
+    </nz-select>
+    <button id="modal-duplicate">重复操作</button>
+    <button id="close-modal">关闭弹窗</button>
+  </div>
+  <div id="modal-ant-popup"
+    class="ant-select-dropdown ant-select-dropdown-hidden popup">
+    <nz-option-item class="ant-select-item-option" role="option">
+      Modal Option
+    </nz-option-item>
+    <nz-option-item class="ant-select-item-option" role="option">
+      Modal Other
+    </nz-option-item>
+  </div>
+  <output id="overlay-result"></output>
+
+  <section id="forms">
+    <label>姓名 <input id="name-input" name="name"></label>
+    <label>启用 <input id="enabled-checkbox" type="checkbox"></label>
+    <label>日期 <input id="native-date" type="date"></label>
+    <label>Ant 日期 <input id="ant-date" readonly></label>
+    <div id="ant-date-popup" class="popup hidden">
+      <button class="ant-picker-cell" title="2026-08-24">24</button>
+      <button>确定</button>
+    </div>
+  </section>
+
+  <section id="selects">
+    <div id="ant-select" class="ant-select">
+      <button class="ant-select-selector" role="combobox" aria-controls="ant-popup">Ant</button>
+      <span class="ant-select-selection-item"></span>
+    </div>
+    <div id="ant-popup" class="ant-select-dropdown ant-select-dropdown-hidden popup"></div>
+
+    <tinet-select id="tinet-select" class="ant-select">
+      <button class="ant-select-selector" role="combobox" aria-controls="tinet-popup">Tinet</button>
+      <span class="ant-select-selection-item"></span>
+    </tinet-select>
+    <div id="tinet-popup" class="ant-select-dropdown ant-select-dropdown-hidden popup">
+      <tinet-option-item class="ant-select-item-option" role="option">Tinet 14</tinet-option-item>
+    </div>
+
+    <div id="element-select" class="el-select">
+      <button class="el-select__wrapper" role="combobox" aria-controls="element-popup">Element</button>
+      <span class="el-select__selected-item"></span>
+    </div>
+    <div id="element-popup" class="el-select-dropdown popup hidden">
+      <div class="el-select-dropdown__item" role="option">Element Option</div>
+    </div>
+
+    <div id="vant-select" class="van-field" role="combobox" aria-controls="vant-popup">
+      <input class="van-field__control" readonly>
+    </div>
+    <div id="vant-popup" class="van-popup popup hidden">
+      <div class="van-picker-column__item" role="option">Vant Option</div>
+      <button class="van-picker__confirm">确定</button>
+    </div>
+
+    <weiteng-select id="weiteng-select" class="weiteng-select" aria-controls="weiteng-popup">
+      <button class="select-input">Weiteng</button>
+      <span class="selected-multiple-item"></span>
+    </weiteng-select>
+    <div id="weiteng-popup" class="weiteng-select-dropdown popup hidden">
+      <li class="weiteng-option" role="option">Weiteng Option</li>
+    </div>
+
+    <app-single-filter-select id="legacy-select" class="ui-select-container"
+      aria-controls="legacy-popup">
+      <button class="filter-select-input">Legacy</button>
+      <span class="selected-value"></span>
+    </app-single-filter-select>
+    <div id="legacy-popup" class="dropdown-menu popup hidden">
+      <div class="ui-select-choices-row" role="option">Legacy Option</div>
+    </div>
+  </section>
+
+  <section>
+    <button id="tree-picker">选择部门</button>
+    <div id="tree-popup" class="popup hidden" role="tree">
+      <div class="ant-tree-treenode" role="treeitem" aria-level="1" aria-expanded="false">
+        <button class="ant-tree-switcher">+</button>
+        <span class="ant-tree-node-content-wrapper">总部</span>
+      </div>
+      <div class="ant-tree-treenode hidden" id="tree-child" role="treeitem" aria-level="2">
+        <span class="ant-tree-node-content-wrapper">研发中心</span>
+      </div>
+    </div>
+    <output id="tree-result"></output>
+  </section>
+
+  <section>
+    <div class="virtual-list" id="virtual-list">
+      <div class="virtual-spacer" id="virtual-spacer"></div>
+    </div>
+  </section>
+
+  <section>
+    <input id="upload-input" type="file" hidden multiple>
+    <div class="ant-upload-list" id="upload-list" role="list"></div>
+  </section>
+
+  <section>
+    <div id="plain-editor" contenteditable="true"></div>
+    <div id="code-editor" class="CodeMirror"></div>
+    <textarea id="code-value"></textarea>
+    <iframe id="tiny-frame"
+      srcdoc="<!doctype html><body id='tinymce' contenteditable='true'></body>"></iframe>
+    <contract-shadow id="shadow-host"></contract-shadow>
+  </section>
+
+  <section>
+    <iframe id="frame" srcdoc="<!doctype html><button id='frame-button'>Frame Action</button>
+      <output id='frame-result'></output><script>
+      document.getElementById('frame-button').onclick=()=>document.getElementById('frame-result').value='clicked'
+      &lt;/script>"></iframe>
+  </section>
+
+  <section>
+    <table id="business-grid" role="grid">
+      <thead><tr>
+        <th data-column-key="name" role="columnheader" aria-colindex="1">客户</th>
+        <th data-column-key="status" role="columnheader" aria-colindex="2">状态</th>
+      </tr></thead>
+      <tbody>
+        <tr data-row-key="customer-1" role="row">
+          <td data-column-key="name" role="gridcell" aria-colindex="1">客户甲</td>
+          <td data-column-key="status" role="gridcell" aria-colindex="2">启用</td>
+        </tr>
+        <tr data-row-key="customer-2" role="row">
+          <td data-column-key="name" role="gridcell" aria-colindex="1">客户乙</td>
+          <td data-column-key="status" role="gridcell" aria-colindex="2">
+            <input value="停用">
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <button id="hover-target">悬停</button><div class="tooltip">悬停提示</div>
+    <button id="context-target">右键</button>
+    <button id="double-target">双击</button>
+    <output id="gesture-result"></output>
+    <ul id="drag-list">
+      <li id="drag-first">第一项</li>
+      <li id="drag-second">第二项</li>
+    </ul>
+  </section>
+
+  <script>
+    const byId = id => document.getElementById(id);
+    byId('modal-duplicate').onclick = () => byId('overlay-result').value = 'modal';
+    byId('background-duplicate').onclick = () => byId('overlay-result').value = 'background';
+    byId('close-modal').onclick = () => {
+      byId('modal').remove();
+      byId('backdrop').remove();
+    };
+
+    byId('ant-date').onclick = () => byId('ant-date-popup').classList.remove('hidden');
+    byId('ant-date-popup').querySelector('[title]').onclick = event => {
+      byId('ant-date').value = event.currentTarget.title;
+    };
+
+    function openPopup(trigger, popup, delayed = false) {
+      trigger.addEventListener('click', () => {
+        popup.classList.remove('hidden', 'ant-select-dropdown-hidden');
+        if (delayed && !popup.children.length) {
+          setTimeout(() => {
+            popup.innerHTML = '<div class="ant-select-item-option" role="option">Ant Async</div>';
+            wireOption(popup.children[0], trigger.closest('.ant-select'), popup);
+          }, 180);
+        }
+      });
+    }
+    function wireOption(option, root, popup) {
+      option.addEventListener('click', () => {
+        const selected = root.querySelector(
+          '.ant-select-selection-item,.el-select__selected-item,'
+          + '.selected-multiple-item,.selected-value'
+        );
+        const input = root.querySelector('input');
+        if (selected) selected.textContent = option.textContent.trim();
+        if (input) input.value = option.textContent.trim();
+        if (!popup.classList.contains('van-popup')) {
+          popup.classList.add('hidden', 'ant-select-dropdown-hidden');
+        }
+      });
+    }
+    const antRoot = byId('ant-select');
+    openPopup(antRoot.querySelector('.ant-select-selector'), byId('ant-popup'), true);
+    openPopup(
+      byId('modal-ant-select').querySelector('nz-select-arrow'),
+      byId('modal-ant-popup')
+    );
+    const selectContracts = [
+      ['modal-ant-select', 'modal-ant-popup', '.ant-select-selector'],
+      ['tinet-select', 'tinet-popup', '.ant-select-selector'],
+      ['element-select', 'element-popup', '.el-select__wrapper'],
+      ['vant-select', 'vant-popup', '.van-field'],
+      ['weiteng-select', 'weiteng-popup', '.select-input'],
+      ['legacy-select', 'legacy-popup', '.filter-select-input']
+    ];
+    for (const [rootId, popupId, triggerSelector] of selectContracts) {
+      const root = byId(rootId);
+      const popup = byId(popupId);
+      const trigger = root.matches(triggerSelector) ? root : root.querySelector(triggerSelector);
+      openPopup(trigger, popup);
+      for (const option of popup.querySelectorAll('[role="option"]')) {
+        wireOption(option, root, popup);
+      }
+    }
+    byId('vant-popup').querySelector('.van-picker__confirm').onclick = () => {
+      byId('vant-popup').classList.add('hidden');
+    };
+
+    byId('tree-picker').onclick = () => byId('tree-popup').classList.remove('hidden');
+    byId('tree-popup').querySelector('.ant-tree-switcher').onclick = event => {
+      const node = event.currentTarget.closest('[role="treeitem"]');
+      node.setAttribute('aria-expanded', 'true');
+      byId('tree-child').classList.remove('hidden');
+    };
+    byId('tree-child').onclick = () => byId('tree-result').value = '研发中心';
+
+    const spacer = byId('virtual-spacer');
+    function renderVirtual() {
+      const start = Math.floor(byId('virtual-list').scrollTop / 24);
+      spacer.innerHTML = '';
+      for (let index = start; index < Math.min(start + 8, 50); index += 1) {
+        const item = document.createElement('div');
+        item.className = 'virtual-item';
+        item.setAttribute('role', 'option');
+        item.style.top = `${index * 24}px`;
+        item.textContent = `Item ${index}`;
+        spacer.appendChild(item);
+      }
+    }
+    byId('virtual-list').addEventListener('scroll', renderVirtual);
+    renderVirtual();
+
+    byId('upload-input').onchange = event => {
+      byId('upload-list').textContent = [...event.target.files].map(file => file.name).join(', ');
+    };
+
+    byId('code-editor').CodeMirror = {
+      setValue(value) { byId('code-value').value = value; },
+      save() {}
+    };
+
+    class ContractShadow extends HTMLElement {
+      connectedCallback() {
+        const root = this.attachShadow({mode: 'open'});
+        root.innerHTML = `
+          <div id="shadow-editor" contenteditable="true"></div>
+          <iframe id="shadow-tiny"
+            srcdoc="<!doctype html><body id='tinymce' contenteditable='true'></body>">
+          </iframe>`;
+      }
+    }
+    customElements.define('contract-shadow', ContractShadow);
+
+    byId('context-target').oncontextmenu = event => {
+      event.preventDefault();
+      byId('gesture-result').value = 'context';
+    };
+    byId('double-target').ondblclick = () => byId('gesture-result').value = 'double';
+
+    let dragging = null;
+    for (const item of byId('drag-list').children) {
+      item.onmousedown = () => dragging = item;
+      item.onmouseenter = () => {
+        if (dragging) item.dataset.dropTarget = 'true';
+      };
+    }
+    document.onmouseup = () => {
+      const target = byId('drag-list').querySelector('[data-drop-target="true"]');
+      if (dragging && target && dragging !== target) {
+        target.parentElement.insertBefore(dragging, target);
+      }
+      dragging = null;
+      for (const item of byId('drag-list').children) delete item.dataset.dropTarget;
+    };
+  </script>
+</body>
+</html>

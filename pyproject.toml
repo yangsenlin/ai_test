@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "test-agent-system"
+version = "0.1.0"
+description = "LLM/VLM-driven executable web and API testing agent"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "yangsenlin" }]
+requires-python = ">=3.12"
+keywords = ["ai-agent", "automation", "selenium", "testing", "vlm"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = [
+  "chromadb",
+  "jinja2",
+  "langchain-anthropic",
+  "langchain-core",
+  "langchain-openai",
+  "langgraph",
+  "pillow",
+  "pydantic>=2",
+  "pydantic-settings",
+  "pyyaml",
+  "requests",
+  "selenium",
+  "typer",
+]
+
+[project.optional-dependencies]
+dev = [
+  "build",
+  "mypy",
+  "pytest",
+  "pytest-cov",
+  "ruff",
+  "types-pyyaml",
+  "types-requests",
+]
+
+[project.scripts]
+test-agent = "test_agent.cli:app"
+
+[project.urls]
+Documentation = "https://github.com/yangsenlin/ai_test#readme"
+Issues = "https://github.com/yangsenlin/ai_test/issues"
+Source = "https://github.com/yangsenlin/ai_test"
+
+[tool.hatch.build]
+exclude = [
+  "/.env",
+  "/.test-agent*",
+  "/artifacts",
+  "/examples/arcfox-*.yaml",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/test_agent"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["test_agent"]
+exclude = ["tests"]
+warn_unused_ignores = true

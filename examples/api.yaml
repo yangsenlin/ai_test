@@ -1,0 +1,9 @@
+name: public-api-smoke
+goal: >
+  调用 GET /get?source=test-agent，断言 HTTP 状态码为 200，
+  且响应正文包含 test-agent；完成后将测试标记为通过。
+api_base_url: https://httpbin.org
+max_steps: 6
+tags:
+  - smoke
+  - api
