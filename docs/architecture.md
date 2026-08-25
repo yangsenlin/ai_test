@@ -41,8 +41,9 @@ flowchart TB
     Engine --> Report[JSON / HTML / Allure]
 ```
 
-系统按单个测试目标、单进程、同步方式执行。Web 与 API 可以出现在同一个目标中，但
-Selenium 和 Requests 使用独立会话，不自动共享 Cookie 或认证状态。
+每个 `AgentEngine` 按单个测试目标、单进程、同步方式执行。`batch` 命令会创建独立
+Engine，按稳定顺序执行多个目标并聚合报告，不并发共享浏览器。Web 与 API 可以出现在
+同一个目标中，但 Selenium 和 Requests 使用独立会话，不自动共享 Cookie 或认证状态。
 
 ## 3. 代码边界
 
@@ -62,6 +63,9 @@ Selenium 和 Requests 使用独立会话，不自动共享 Cookie 或认证状�
   - 创建运行目录和资源。
   - 构建 `perceive → decide → execute` LangGraph 状态机。
   - 管理步骤上限、连续失败、自愈、终止、记忆和轨迹学习。
+- `src/test_agent/batch.py`
+  - 从文件和目录稳定发现、排序并去重 YAML 规格。
+  - 逐个创建隔离 Engine，支持失败继续和 fail-fast，并汇总批次状态。
 - `src/test_agent/model.py`
   - 定义 `AgentBrain` 协议。
   - 适配 OpenAI-compatible、Anthropic 和阿里云百炼。
@@ -95,9 +99,10 @@ Selenium 和 Requests 使用独立会话，不自动共享 Cookie 或认证状�
 - `src/test_agent/trajectory.py`
   - 保存版本化成功轨迹、安全风险分类、页面签名、目标重绑定及前后状态校验。
 - `src/test_agent/report.py`
-  - 生成 `run.json`、引用截图文件的 HTML 报告和 Allure-compatible 结果。
+  - 生成单用例 `run.json`、HTML 和 Allure-compatible 结果。
+  - 生成批次 `batch.json`、聚合 HTML，并合并各用例 Allure 结果。
 - `src/test_agent/cli.py`
-  - 暴露 `run`、`remember` 和 `doctor` 命令。
+  - 暴露 `run`、`batch`、`remember` 和 `doctor` 命令。
 
 ## 4. 一次运行的生命周期
 
@@ -150,6 +155,17 @@ sequenceDiagram
 8. 失败 Observation 和新页面进入下一轮。连续失败或总步骤达到阈值后安全终止。
 9. 最终通过且存在成功确定性断言时，系统才会保存满足条件的轨迹前缀。
 10. 浏览器和内部创建的记忆资源关闭后生成报告。
+
+### 批量生命周期
+
+`test-agent batch` 先展开输入文件和目录，只接受 `.yaml`/`.yml`，按规范化路径排序并去重。
+每个规格通过新的 `AgentEngine` 顺序执行，因此单用例浏览器和运行目录保持隔离，本地记忆
+与安全轨迹则通过配置路径持续复用。
+
+默认单个用例失败或启动错误不会阻断后续用例；`--fail-fast` 会停止调度并把剩余规格记为
+跳过。批次状态按“错误优先于失败，失败/跳过优先于通过”汇总。最后写入批次 JSON、带单
+用例链接的 HTML，并把每个运行目录中的 UUID Allure 文件复制到批次结果目录；没有产生
+单用例 Allure 文件的启动错误会生成一个 synthetic `broken` 结果。
 
 ## 5. 感知、定位与组件适配
 
@@ -249,7 +265,8 @@ Brain 根据截图给出判断，不是独立视觉裁判或像素基线对比�
 
 ## 10. 验证结构
 
-- 单元测试覆盖 Schema、工具策略、Engine、自愈、脱敏、轨迹和 UI 定位辅助。
+- 单元测试覆盖 Schema、工具策略、Engine、批量调度/聚合、自愈、脱敏、轨迹和 UI 定位
+  辅助。
 - `tests/fixtures/ui-contract.html` 提供不依赖业务系统的合成组件契约页。
 - `tests/test_browser_contract.py` 使用真实 Chrome/Selenium 验证高频组件交互。
 - GitHub Actions 默认执行 Ruff、MyPy、单元测试和包构建。
@@ -259,7 +276,7 @@ API、Chroma 并发和真实业务 E2E 不在默认公开 CI 的保证范围内�
 
 ## 11. 已知架构限制
 
-- 仅同步执行单个目标，没有批量调度、并发执行、检查点恢复或取消 API。
+- 批次只提供顺序调度，没有并发/分布式执行、检查点恢复或取消 API。
 - closed Shadow Root、Canvas/WebGL、地图、BPMN、复杂媒体和图像裁剪缺少确定性适配。
 - overlay 发现依赖已知选择器，未知框架或跨上下文 z-index 可能需要专用 adapter。
 - API 断言仅覆盖状态码和正文包含，不支持 JSONPath、Schema、响应字段提取或动态变量。

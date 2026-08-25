@@ -146,6 +146,45 @@ test-agent run examples/login.yaml --headed
 test-agent run examples/login.yaml --fresh
 ```
 
+## 批量执行与聚合报告
+
+`batch` 可以接收多个 YAML 文件、目录或两者组合。目录默认只扫描当前层级，发现结果会按
+路径排序并去重，然后逐个隔离执行：
+
+```powershell
+# 指定多个用例
+test-agent batch examples/login.yaml examples/api.yaml --name smoke
+
+# 执行目录当前层级内全部 .yaml/.yml
+test-agent batch examples --name regression
+
+# 递归扫描；首个失败或启动错误后停止
+test-agent batch suites --recursive --fail-fast --name nightly
+```
+
+`--headed`、`--model` 和 `--fresh` 会应用到批次中的全部用例。默认遇到失败仍继续执行后续
+用例；使用 `--fail-fast` 时，未执行的用例会计入“跳过”。当前批量调度有意采用顺序执行，
+避免浏览器、模型额度和本地轨迹/记忆并发写入冲突。
+
+每个用例仍保留自己的 `report.html`、`run.json` 和 Allure 结果，同时额外生成：
+
+```text
+artifacts/batch-<timestamp>-<name>-<id>/
+├── batch.json
+├── report.html
+└── allure-results/
+```
+
+聚合 HTML 提供批次通过/失败/错误/跳过统计，并链接到每个用例的详细报告。安装 Allure CLI
+后，可直接打开命令输出的聚合结果目录：
+
+```powershell
+allure serve artifacts\<batch-id>\allure-results
+```
+
+全部用例通过时退出码为 `0`；任一用例失败、错误或因 fail-fast 跳过时为 `1`；输入发现、
+配置或聚合报告生成失败时为 `2`。
+
 ## 编写测试规格
 
 测试规格描述的是**自然语言目标与安全边界**，不是按行确定执行的步骤 DSL。模型会根据每轮
@@ -320,7 +359,7 @@ test-agent run examples/component-contract.yaml --fresh
 - Chrome 合成契约页是默认真实浏览器验证范围；Firefox/Edge 启动支持不代表等价覆盖。
 - API Hand 不共享浏览器 Cookie，目前只提供状态码和正文包含断言。
 - 轨迹、长期记忆和报告是本地明文数据，没有加密、签名、保留策略或并发写锁。
-- 系统当前同步执行单个目标，不提供分布式调度、并发执行或 LangGraph checkpoint 恢复。
+- 批次当前顺序执行各目标，不提供分布式调度、并发执行或 LangGraph checkpoint 恢复。
 
 更多实现边界见[系统架构的已知限制](docs/architecture.md#11-已知架构限制)。
 

@@ -645,3 +645,39 @@ class RunResult(BaseModel):
     artifact_dir: Path
     model_calls: int = 0
     replay_hits: int = 0
+
+
+class BatchCaseResult(BaseModel):
+    index: int = Field(ge=1)
+    source_path: Path
+    name: str
+    run_id: str | None = None
+    status: RunStatus
+    summary: str
+    started_at: datetime
+    completed_at: datetime
+    duration_ms: int = Field(ge=0)
+    artifact_dir: Path | None = None
+    report_path: Path | None = None
+    raw_result_path: Path | None = None
+    model_calls: int = Field(default=0, ge=0)
+    replay_hits: int = Field(default=0, ge=0)
+
+
+class BatchRunResult(BaseModel):
+    batch_id: str
+    name: str
+    status: RunStatus
+    summary: str
+    started_at: datetime
+    completed_at: datetime
+    artifact_dir: Path
+    planned: int = Field(ge=1)
+    executed: int = Field(ge=1)
+    passed: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    errors: int = Field(ge=0)
+    skipped: int = Field(ge=0)
+    model_calls: int = Field(default=0, ge=0)
+    replay_hits: int = Field(default=0, ge=0)
+    cases: list[BatchCaseResult] = Field(min_length=1)
