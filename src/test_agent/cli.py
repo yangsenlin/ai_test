@@ -16,7 +16,7 @@ from test_agent.schemas import BatchCaseResult, RunStatus
 
 app = typer.Typer(
     name="test-agent",
-    help="LLM/VLM 驱动的执行式 Web 与 API 自动化测试 Agent",
+    help="YAML 目标驱动的 Web/API 测试 Agent：封闭动作、确定性断言、成功轨迹回放",
     no_args_is_help=True,
 )
 
@@ -203,7 +203,13 @@ def doctor(
     try:
         settings.require_model_key()
     except ValueError as error:
-        problems.append(str(error))
+        if check_browser:
+            typer.secho(
+                f"注意：{error} 跑 Agent 前需要配置密钥；浏览器检查可以继续。",
+                fg=typer.colors.YELLOW,
+            )
+        else:
+            problems.append(str(error))
     try:
         base_url = settings.effective_model_base_url()
     except ValueError as error:

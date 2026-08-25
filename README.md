@@ -4,15 +4,37 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-一个可执行的 AI 自动化测试系统：LLM/VLM 负责观察与决策，Selenium 和 Requests
-负责真实执行，LangGraph 负责 ReAct 闭环、自愈重试和终止控制。
+**YAML in. Real browser and API out.** Constrained actions, deterministic
+asserts, replayable traces — not an unconstrained GUI agent.
 
-> **项目状态：Alpha。** 本项目能够驱动真实浏览器、HTTP 请求、外呼和消息发送。请只在
-> 隔离测试环境中使用专用账号和受控数据；运行前先阅读[安全策略](SECURITY.md)。
+用自然语言写测试目标，在真实浏览器和 HTTP 上执行**封闭语义动作**；必须断言通过，
+第二次运行可回放安全前缀、少调模型。面向 Ant Design / Element / Vant 一类企业组件，
+而不是开放 Shell 的通用点击机器人。
 
-[快速开始](#快速开始) · [架构文档](docs/architecture.md) ·
-[组件兼容矩阵](docs/component-compatibility.md) · [贡献指南](CONTRIBUTING.md) ·
-[安全策略](SECURITY.md)
+[![YAML goal to constrained hand, assertions, replay, and reports](docs/images/flow.svg)](docs/architecture.md)
+
+> **Alpha。** 能驱动真实浏览器、HTTP、外呼和消息发送。只在隔离环境使用专用账号；
+> 运行前阅读[安全策略](SECURITY.md)。
+
+[5 分钟：无需密钥](#5-分钟无需模型密钥) · [配置模型](#配置模型并运行-agent) ·
+[架构](docs/architecture.md) · [组件兼容](docs/component-compatibility.md) ·
+[贡献](CONTRIBUTING.md)
+
+## 和现有方案差在哪
+
+| | Playwright 脚本 | 通用 GUI Agent | 本项目 |
+| --- | --- | --- | --- |
+| 怎么写 | 逐步选择器 | 开放工具 / 自由点击 | YAML **目标** + 语义动作 |
+| 怎么算过 | 你写的断言 | 模型说做完了 | 确定性断言，且 `finish` 必须引用观察 id |
+| 第二次 | 还是脚本 | 再烧 token | 精确索引的成功轨迹回放 |
+| 安全 | 测试代码可控 | 容易越权 | 主机白名单、无 Shell、密钥不进模型 |
+
+**不做：** 通用 RPA 录制、任意代码执行、像素基线平台、多租户云测服务。
+
+本地契约页（弹层、Ant/Element/Vant 下拉、树、上传、虚拟列表）见
+[`tests/fixtures/ui-contract.html`](tests/fixtures/ui-contract.html)，浏览器契约测试不需要模型密钥。
+
+![本地 UI 契约页：最上层弹窗覆盖背景上的重复操作按钮](docs/images/ui-contract.png)
 
 ## 已实现能力
 
@@ -59,7 +81,7 @@ YAML 测试目标
 
 完整模块边界、运行时序、风险分类和扩展方式见[系统架构](docs/architecture.md)。
 
-## 快速开始
+## 5 分钟：无需模型密钥
 
 要求 Python 3.12+，本机安装 Chrome、Firefox 或 Edge 之一。Selenium Manager 会按需管理驱动；
 受限网络中可通过 `TEST_AGENT_BROWSER_DRIVER_PATH` 指定预装驱动。
@@ -73,7 +95,8 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
 pip install -e ".[dev]"
-Copy-Item .env.example .env
+test-agent doctor --check-browser
+python -m http.server 8765 --directory tests/fixtures
 ```
 
 Linux/macOS：
@@ -85,6 +108,34 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
 pip install -e ".[dev]"
+test-agent doctor --check-browser
+python -m http.server 8765 --directory tests/fixtures
+```
+
+浏览器打开 <http://127.0.0.1:8765/ui-contract.html>，即可看到 Hand 要对的组件契约页。
+另开一个终端，用真浏览器跑语义动作（仍不需要 API Key）：
+
+```powershell
+$env:TEST_AGENT_RUN_BROWSER_CONTRACTS=1
+pytest tests/test_browser_contract.py
+```
+
+```bash
+TEST_AGENT_RUN_BROWSER_CONTRACTS=1 pytest tests/test_browser_contract.py
+```
+
+`doctor --check-browser` 在未配置模型密钥时会给出黄色提示并继续检查浏览器；直接运行
+`test-agent doctor` 仍会因缺少密钥失败。
+
+## 配置模型并运行 Agent
+
+复制环境模板并填写密钥：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```bash
 cp .env.example .env
 ```
 
@@ -126,12 +177,18 @@ TEST_AGENT_STRUCTURED_OUTPUT_METHOD=function_calling
 `ap-southeast-1`、`ap-northeast-1` 和 `us-east-1`。API Key、业务空间和地域必须匹配。
 端点和模型以[百炼 Qwen-VL OpenAI 兼容文档](https://help.aliyun.com/zh/model-studio/qwen-vl-compatible-with-openai)为准。
 
-检查环境并运行：
+检查环境并运行公开示例（需要模型密钥）：
 
 ```powershell
 test-agent doctor --check-browser
 test-agent run examples/login.yaml
 test-agent run examples/api.yaml
+```
+
+本地无副作用的 Agent 契约（先保持上面的 `http.server` 在跑）：
+
+```powershell
+test-agent run examples/component-contract.yaml --fresh
 ```
 
 调试时显示浏览器：
@@ -337,14 +394,9 @@ pytest tests/test_browser_contract.py
 
 若没有显式 ChromeDriver，可设置 `TEST_AGENT_RUN_BROWSER_CONTRACTS=1` 允许 Selenium
 Manager 获取驱动。完整覆盖范围与 P2 限制见
-[前端组件兼容矩阵](docs/component-compatibility.md)。
-
-本地运行无业务副作用的 Agent 示例：
-
-```powershell
-python -m http.server 8765 --directory tests/fixtures
-test-agent run examples/component-contract.yaml --fresh
-```
+[前端组件兼容矩阵](docs/component-compatibility.md)。契约页与无密钥浏览器验证见
+[5 分钟：无需模型密钥](#5-分钟无需模型密钥)；带模型的本地 Agent 契约见
+[配置模型并运行 Agent](#配置模型并运行-agent)。
 
 仓库内的 GitHub Actions 会执行相同的静态检查与单元测试。真实 VLM 与浏览器测试应在
 具备 API Key、浏览器和受控测试环境的独立 CI job 中运行，避免对 Pull Request
@@ -369,5 +421,7 @@ test-agent run examples/component-contract.yaml --fresh
 - 提交 Bug、功能建议或 Pull Request 前，请阅读[贡献指南](CONTRIBUTING.md)。
 - 安全问题请按[安全策略](SECURITY.md)私密报告，不要公开凭据或利用细节。
 - 社区互动遵循[行为准则](CODE_OF_CONDUCT.md)。
+- GitHub 仓库 About 建议描述：`YAML-driven AI test agent for real browsers and APIs`；
+  Topics 建议：`ai-testing`、`e2e`、`gui-agent`、`langgraph`、`selenium`、`vlm`。
 
 本项目采用 [MIT License](LICENSE)。
