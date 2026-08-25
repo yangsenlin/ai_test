@@ -6,6 +6,7 @@ from PIL import Image
 
 from test_agent.config import AgentSettings
 from test_agent.config import TestSpec as AgentTestSpec
+from test_agent.coverage import CoverageProjection
 from test_agent.engine import AgentEngine
 from test_agent.memory import InMemoryStore
 from test_agent.schemas import (
@@ -24,6 +25,15 @@ from test_agent.schemas import (
 from test_agent.trajectory import InMemoryTrajectoryStore, trajectory_key
 
 
+def _passed_finish(coverage: CoverageProjection, summary: str) -> FinishAction:
+    return FinishAction(
+        kind="finish",
+        status="passed",
+        summary=summary,
+        basis_observation_ids=list(coverage.fresh_assertion_ids),
+    )
+
+
 class ScriptedBrain:
     def __init__(self) -> None:
         self._calls = 0
@@ -37,6 +47,7 @@ class ScriptedBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self._calls += 1
@@ -51,11 +62,7 @@ class ScriptedBrain:
             )
         return AgentDecision(
             rationale="显式断言已经通过，结束测试。",
-            action=FinishAction(
-                kind="finish",
-                status="passed",
-                summary="登录结果符合预期",
-            ),
+            action=_passed_finish(coverage, "登录结果符合预期"),
         )
 
 
@@ -72,6 +79,7 @@ class HealingBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self._calls += 1
@@ -102,11 +110,7 @@ class HealingBrain:
             )
         return AgentDecision(
             rationale="断言通过，结束测试。",
-            action=FinishAction(
-                kind="finish",
-                status="passed",
-                summary="自愈后测试通过",
-            ),
+            action=_passed_finish(coverage, "自愈后测试通过"),
         )
 
 
@@ -120,8 +124,9 @@ class FailingBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
-        del spec, snapshot, records, memories, step_index, variable_names, redact
+        del spec, snapshot, records, memories, step_index, variable_names, redact, coverage
         raise ValueError("provider returned malformed tool arguments")
 
 
@@ -138,8 +143,9 @@ class NeverCallBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
-        del spec, snapshot, records, memories, step_index, variable_names, redact
+        del spec, snapshot, records, memories, step_index, variable_names, redact, coverage
         self.calls += 1
         raise AssertionError("轨迹完整命中时不应调用模型")
 
@@ -157,6 +163,7 @@ class ClickThenAssertBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self.calls += 1
@@ -179,11 +186,7 @@ class ClickThenAssertBrain:
             )
         return AgentDecision(
             rationale="确定性断言已经通过。",
-            action=FinishAction(
-                kind="finish",
-                status="passed",
-                summary="点击流程通过",
-            ),
+            action=_passed_finish(coverage, "点击流程通过"),
         )
 
 
@@ -200,6 +203,7 @@ class AssertThenClickFinishBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self.calls += 1
@@ -226,6 +230,9 @@ class AssertThenClickFinishBrain:
                 kind="finish",
                 status="passed",
                 summary="不应通过",
+                basis_observation_ids=[
+                    item.observation_id for item in coverage.successful_assertions
+                ],
             ),
         )
 
@@ -243,6 +250,7 @@ class AssertionFinishBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self.calls += 1
@@ -257,11 +265,7 @@ class AssertionFinishBrain:
             )
         return AgentDecision(
             rationale="恢复后的确定性断言已通过。",
-            action=FinishAction(
-                kind="finish",
-                status="passed",
-                summary="回放失败后恢复成功",
-            ),
+            action=_passed_finish(coverage, "回放失败后恢复成功"),
         )
 
 
@@ -275,8 +279,9 @@ class FailedRunBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
-        del spec, snapshot, records, memories, step_index, variable_names, redact
+        del spec, snapshot, records, memories, step_index, variable_names, redact, coverage
         return AgentDecision(
             rationale="明确结束为失败。",
             action=FinishAction(
@@ -301,6 +306,7 @@ class SafePrefixBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self.calls += 1
@@ -344,11 +350,7 @@ class SafePrefixBrain:
             )
         return AgentDecision(
             rationale="断言已通过。",
-            action=FinishAction(
-                kind="finish",
-                status="passed",
-                summary="安全前缀回放成功",
-            ),
+            action=_passed_finish(coverage, "安全前缀回放成功"),
         )
 
 
@@ -566,6 +568,9 @@ def test_engine_runs_assertion_then_finish_and_writes_reports(tmp_path: Path) ->
     assert result.status == RunStatus.PASSED
     assert result.summary == "登录结果符合预期"
     assert len(result.steps) == 3
+    finish = result.steps[-1].decision.action
+    assert isinstance(finish, FinishAction)
+    assert finish.basis_observation_ids == [1]
     assert browser.closed
     assert (result.artifact_dir / "run.json").exists()
     assert (result.artifact_dir / "report.html").exists()

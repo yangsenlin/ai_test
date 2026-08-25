@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from test_agent.config import AgentSettings
 from test_agent.config import TestSpec as AgentTestSpec
+from test_agent.coverage import CoverageProjection
 from test_agent.model import LangChainBrain
 from test_agent.schemas import AgentDecision, FinishAction, PageSnapshot, TypeAction
 
@@ -83,6 +84,10 @@ def test_model_payload_redacts_secrets_from_all_text_state() -> None:
         step_index=1,
         variable_names=["token"],
         redact=lambda value: value.replace(secret, "[REDACTED]"),
+        coverage=CoverageProjection(
+            page_url=f"https://example.test/?token={secret}",
+            page_title=f"Account {secret}",
+        ),
     )
 
     assert isinstance(capture.messages[1], HumanMessage)
@@ -130,6 +135,7 @@ def test_bailian_repairs_json_encoded_nested_action() -> None:
         step_index=1,
         variable_names=["enterprise_code"],
         redact=lambda value: value,
+        coverage=CoverageProjection(),
     )
 
     assert isinstance(decision.action, TypeAction)

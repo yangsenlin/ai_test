@@ -14,6 +14,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from test_agent.config import AgentSettings, TestSpec
+from test_agent.coverage import CoverageProjection
 from test_agent.schemas import AgentDecision, PageSnapshot, StepRecord
 
 _SYSTEM_PROMPT = """
@@ -30,10 +31,12 @@ Rules:
 4. Only use declared hosts. For API actions, prefer a relative URL under the provided API base URL.
 5. Secret values are unavailable to you. To type or send one, emit its exact placeholder such as
    {{password}} using only an available variable name.
-6. Mark the run passed only after an explicit successful assertion. Use `visual_assert` only for
-   intrinsically visual expectations, with concrete screenshot evidence and calibrated confidence;
-   prefer deterministic DOM/API assertions whenever possible. Use finish=failed when the observable
-   goal cannot be completed.
+6. Mark the run passed only after citing `basis_observation_ids` from coverage
+   `fresh_assertion_ids`. Those ids are this run's successful assertion step indexes, not memory
+   text. Use `visual_assert` only for intrinsically visual expectations, with concrete screenshot
+   evidence and calibrated confidence; prefer deterministic DOM/API assertions whenever possible.
+   Use finish=failed when the observable goal cannot be completed; failed finish does not need
+   citations.
 7. `rationale` must be a short evidence-based decision summary (maximum two sentences), not hidden
    chain-of-thought.
 8. A visible modal or dialog always has priority: resolve or close it before interacting with
@@ -73,6 +76,7 @@ class AgentBrain(Protocol):
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision: ...
 
 
@@ -128,6 +132,7 @@ class LangChainBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         state = {
             "test": {
@@ -139,6 +144,7 @@ class LangChainBrain:
                 "available_variable_names": variable_names,
             },
             "step_index": step_index,
+            "coverage": coverage.compact(),
             "current_page": snapshot.compact() if snapshot else None,
             "recent_steps": [
                 {

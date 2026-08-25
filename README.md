@@ -250,7 +250,8 @@ layer/frame、上传状态、编辑器内容和表格单元格；支持 timeout 
 多个可接受文本状态可使用 `text_any_visible`，并用 `|` 分隔候选值。
 
 系统不接受自由代码或 Shell 动作。在 `finish(passed)` 前，最后一个副作用动作之后必须
-出现新的成功 Web/API 确定性断言，或置信度不低于 0.8 且提供截图证据的视觉断言。
+出现新的成功 Web/API 确定性断言，或置信度不低于 0.8 且提供截图证据的视觉断言；
+`finish(passed)` 还须把这些断言的步骤 index 写入 `basis_observation_ids`。
 视觉断言默认可用，可在测试规格中设置 `allow_visual_assertions: false` 禁用；能用
 DOM/API 验证时应优先使用确定性断言。视觉 verdict、证据和 confidence 由当前 Brain
 基于截图给出，不是独立视觉裁判或像素基线对比。

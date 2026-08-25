@@ -7,6 +7,7 @@ import requests
 
 from test_agent.config import AgentSettings
 from test_agent.config import TestSpec as AgentTestSpec
+from test_agent.coverage import CoverageProjection
 from test_agent.engine import AgentEngine
 from test_agent.memory import InMemoryStore
 from test_agent.schemas import (
@@ -32,6 +33,7 @@ class ApiBrain:
         step_index: int,
         variable_names: list[str],
         redact: Callable[[str], str],
+        coverage: CoverageProjection,
     ) -> AgentDecision:
         del spec, snapshot, records, memories, step_index, variable_names, redact
         self._calls += 1
@@ -52,6 +54,7 @@ class ApiBrain:
                 kind="finish",
                 status="passed",
                 summary="API 健康检查通过",
+                basis_observation_ids=list(coverage.fresh_assertion_ids),
             ),
         )
 

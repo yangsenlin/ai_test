@@ -63,13 +63,16 @@ Engine，按稳定顺序执行多个目标并聚合报告，不并发共享浏�
   - 创建运行目录和资源。
   - 构建 `perceive → decide → execute` LangGraph 状态机。
   - 管理步骤上限、连续失败、自愈、终止、记忆和轨迹学习。
+- `src/test_agent/coverage.py`
+  - 从本 run 记录编译有界覆盖投影：页面/弹层、成功断言 id、新鲜断言、副作用和高风险动作配额。
+  - `compile_finish` 要求 `finish(passed)` 引用成功断言的 observation id；检索记忆不能作为证据。
 - `src/test_agent/batch.py`
   - 从文件和目录稳定发现、排序并去重 YAML 规格。
   - 逐个创建隔离 Engine，支持失败继续和 fail-fast，并汇总批次状态。
 - `src/test_agent/model.py`
   - 定义 `AgentBrain` 协议。
   - 适配 OpenAI-compatible、Anthropic 和阿里云百炼。
-  - 把测试目标、变量名、精简页面、最近步骤、检索记忆和 SoM 截图交给模型。
+  - 把测试目标、变量名、覆盖投影、精简页面、最近步骤、检索记忆和 SoM 截图交给模型。
 - `src/test_agent/perception.py`
   - 采集页面快照、脱敏截图并生成 Set-of-Mark 标注图。
 
@@ -149,9 +152,9 @@ sequenceDiagram
 2. Engine 创建 `artifacts/<run-id>`，按规格内容计算轨迹 key。
 3. Web 目标启动浏览器，并把打开初始地址记录为 `system` 动作。
 4. Perception 在动作前采集页面；因此步骤报告关联的截图表示该动作执行前的状态。
-5. `decide` 优先重绑定安全轨迹，无法匹配时才调用 Brain。
+5. `decide` 优先重绑定安全轨迹，无法匹配时才调用 Brain，并传入确定性覆盖投影。
 6. Brain 每轮只能返回一个 Schema 中声明的动作。
-7. Tools 在本地解析秘密变量并执行策略检查；异常转成失败 Observation。
+7. Tools 在本地解析秘密变量并执行策略检查；异常转成失败 Observation。`finish(passed)` 必须引用本 run 中、且位于最新成功副作用之后的成功断言 observation id；旧轨迹回放可按新鲜断言自动补全引用。
 8. 失败 Observation 和新页面进入下一轮。连续失败或总步骤达到阈值后安全终止。
 9. 最终通过且存在成功确定性断言时，系统才会保存满足条件的轨迹前缀。
 10. 浏览器和内部创建的记忆资源关闭后生成报告。
@@ -196,9 +199,9 @@ readonly、focused、editable、hit-test、bounds 和 `mark_id`。
 - 外部副作用：聊天发送、外呼和修改型 API。
 
 风险分类用于控制轨迹回放，并不证明业务后端真实幂等。外部副作用动作不会进入确定性回放。
-`finish(passed)` 之前，最后一个成功副作用之后必须出现新的成功断言。视觉断言由当前
+`finish(passed)` 必须引用本 run 成功断言的 `basis_observation_ids`（步骤 index），且至少一条引用发生在最新成功副作用之后。视觉断言由当前
 Brain 根据截图给出判断，不是独立视觉裁判或像素基线对比；可使用
-`allow_visual_assertions: false` 禁用。
+`allow_visual_assertions: false` 禁用。检索记忆只作为定位提示，不能写入 finish 证据。
 
 ## 7. 两类记忆
 

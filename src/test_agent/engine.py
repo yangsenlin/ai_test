@@ -15,6 +15,12 @@ from langgraph.graph import END, START, StateGraph
 
 from test_agent.browser import BrowserController, SeleniumBrowser
 from test_agent.config import AgentSettings, TestSpec
+from test_agent.coverage import (
+    FinishCompileError,
+    build_coverage,
+    compile_finish,
+    has_successful_deterministic_assertion,
+)
 from test_agent.memory import ChromaMemory, InMemoryStore, MemoryStore
 from test_agent.model import AgentBrain, LangChainBrain
 from test_agent.perception import Perception
@@ -22,8 +28,6 @@ from test_agent.report import ReportWriter
 from test_agent.schemas import (
     ActionSource,
     AgentDecision,
-    ApiRequestAction,
-    AssertAction,
     FinishAction,
     NavigateAction,
     Observation,
@@ -32,7 +36,6 @@ from test_agent.schemas import (
     RunResult,
     RunStatus,
     StepRecord,
-    VisualAssertAction,
 )
 from test_agent.tools import AgentTools
 from test_agent.trajectory import (
@@ -42,7 +45,6 @@ from test_agent.trajectory import (
     new_trace,
     observation_matches_post_state,
     rebind_replay_step,
-    replay_risk,
     trajectory_key,
 )
 
@@ -213,7 +215,7 @@ class AgentEngine:
         if (
             status == RunStatus.PASSED
             and self._settings.trajectory_replay_enabled
-            and self._has_successful_deterministic_assertion(records)
+            and has_successful_deterministic_assertion(records)
         ):
             with suppress(Exception):
                 if len(learned_steps) >= self._settings.trajectory_min_steps:
@@ -328,6 +330,10 @@ class AgentEngine:
                         step_index=state["step_index"] + 1,
                         variable_names=tools.variable_names,
                         redact=tools.redact,
+                        coverage=build_coverage(
+                            state["records"],
+                            state["snapshot"],
+                        ),
                     )
                     break
                 except Exception as error:
@@ -352,15 +358,19 @@ class AgentEngine:
             action = decision.action
             started_at = datetime.now(UTC)
 
-            if (
-                isinstance(action, FinishAction)
-                and action.status == RunStatus.PASSED.value
-                and not self._has_fresh_successful_assertion(state["records"])
-            ):
-                observation = Observation(
-                    success=False,
-                    message="不能直接判定通过：必须先有成功的 Web、API 或视觉断言",
-                )
+            if isinstance(action, FinishAction):
+                try:
+                    compiled = compile_finish(
+                        action,
+                        state["records"],
+                        source=decision_source,
+                    )
+                except FinishCompileError as error:
+                    observation = Observation(success=False, message=str(error))
+                else:
+                    decision = decision.model_copy(update={"action": compiled})
+                    action = compiled
+                    observation = tools.execute(action, step_index)
             else:
                 observation = tools.execute(action, step_index)
             if (
@@ -503,85 +513,6 @@ class AgentEngine:
             observation=observation,
             page_url=str(spec.start_url),
             source=ActionSource.SYSTEM,
-        )
-
-    @staticmethod
-    def _has_successful_assertion(records: list[StepRecord]) -> bool:
-        return any(
-            (
-                isinstance(
-                    record.decision.action,
-                    (AssertAction, VisualAssertAction),
-                )
-                or (
-                    isinstance(record.decision.action, ApiRequestAction)
-                    and (
-                        record.decision.action.expected_status is not None
-                        or record.decision.action.body_contains is not None
-                    )
-                )
-            )
-            and record.observation.success
-            for record in records
-        )
-
-    @classmethod
-    def _has_fresh_successful_assertion(cls, records: list[StepRecord]) -> bool:
-        """Require an assertion after the latest state-changing operation."""
-
-        last_side_effect = max(
-            (
-                index
-                for index, record in enumerate(records)
-                if cls._is_side_effect(record.decision.action)
-                and record.observation.success
-            ),
-            default=-1,
-        )
-        return any(
-            index >= last_side_effect
-            and cls._is_assertion_record(record)
-            and record.observation.success
-            for index, record in enumerate(records)
-        )
-
-    @staticmethod
-    def _is_assertion_record(record: StepRecord) -> bool:
-        action = record.decision.action
-        return (
-            isinstance(action, (AssertAction, VisualAssertAction))
-            or (
-                isinstance(action, ApiRequestAction)
-                and (
-                    action.expected_status is not None
-                    or action.body_contains is not None
-                )
-            )
-        )
-
-    @staticmethod
-    def _is_side_effect(action: Any) -> bool:
-        if isinstance(action, ApiRequestAction):
-            return action.method not in {"GET", "HEAD", "OPTIONS"}
-        return replay_risk(action) != "read"
-
-    @staticmethod
-    def _has_successful_deterministic_assertion(
-        records: list[StepRecord],
-    ) -> bool:
-        return any(
-            (
-                isinstance(record.decision.action, AssertAction)
-                or (
-                    isinstance(record.decision.action, ApiRequestAction)
-                    and (
-                        record.decision.action.expected_status is not None
-                        or record.decision.action.body_contains is not None
-                    )
-                )
-            )
-            and record.observation.success
-            for record in records
         )
 
     @staticmethod

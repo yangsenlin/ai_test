@@ -447,6 +447,11 @@ class FinishAction(BaseModel):
     kind: Literal["finish"]
     status: Literal["passed", "failed"]
     summary: str
+    basis_observation_ids: list[int] = Field(
+        default_factory=list,
+        max_length=32,
+        description="Successful assertion step indexes from this run that justify finish(passed).",
+    )
 
 
 AgentAction = Annotated[
